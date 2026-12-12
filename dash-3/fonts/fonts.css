@@ -1,5 +1,0 @@
-/* Openly licensed look-alikes for Claude's fonts (SIL Open Font License 1.1, see OFL-*.txt).
-   BB Sans  = DM Sans (variable, latin)   https://github.com/googlefonts/dm-fonts   via @fontsource-variable/dm-sans 5.3.1
-   BB Serif = Literata (variable, latin)  https://github.com/googlefonts/literata    via @fontsource-variable/literata */
-@font-face { font-family: "BB Sans"; font-style: normal; font-display: swap; font-weight: 100 1000; src: url(DMSans-latin-wght.woff2) format("woff2"); }
-@font-face { font-family: "BB Serif"; font-style: normal; font-display: swap; font-weight: 200 900; src: url(Literata-latin-wght.woff2) format("woff2"); }

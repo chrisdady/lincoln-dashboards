@@ -3,11 +3,12 @@
  * saved for next time; with no signal the saved copy is used. Stored files (PDFs, images,
  * fonts, icons) never change under the same name, so the saved copy is used first.
  * Only this folder's caches (prefix below) are ever touched. */
-const VERSION = '20375f14ffe48b54';
+const VERSION = 'cd376ba8b9b030ee';
 const PREFIX = 'dl-020b89dc61d6-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
  "./",
+ "./_blob/003799fc385e3bbd4af801122357a243.png.enc",
  "./_blob/04d7d93c0d35d66aa2c9270c078e03eb.png.enc",
  "./_blob/18e56e7e143258949f92a71de3ac9289.png.enc",
  "./_blob/1a6389c23424343c4c5ad3dc284f01d2.jpg.enc",
@@ -17,6 +18,7 @@ const FILES = [
  "./_blob/5429828822bdf2c097856d7251afafe2.png.enc",
  "./_blob/6d836709f3e0ea94adb052d0a7ca944f.jpg.enc",
  "./_blob/7d362ee71b059f3c0646a9966cdeab73.png.enc",
+ "./_blob/7fe7b125219c3ffce47cf4cb16b189a4.png.enc",
  "./_blob/8228d1ac05eff4c7ff537f7ed5e183a8.png.enc",
  "./_blob/866c8a347aab417e62a717039020847c.jpg.enc",
  "./_blob/8b0b22d2cadd57c1a83141bcf77c353c.jpg.enc",
@@ -24,8 +26,11 @@ const FILES = [
  "./_blob/91a1601c27f03d734cf429639f094d93.png.enc",
  "./_blob/92b19bdb166c82f571912c34a70d07e9.png.enc",
  "./_blob/9a54bc180ec5e9018000023e6b17572c.png.enc",
+ "./_blob/9c6985f551f9bfb8ca34b9932e24a4b5.png.enc",
  "./_blob/ac64d0fe5f81f1a640c2682c643dcdc8.png.enc",
+ "./_blob/b2624afbb659ee7cdf5550743997870e.pdf.enc",
  "./_blob/c1f5e7b4965d43f570aef451239201be.jpg.enc",
+ "./_blob/cd80ba9bdb874ad2814c747e8355cdf2.png.enc",
  "./_blob/d33a096a4fe9cea8b888c241bf35c03d.png.enc",
  "./_blob/ddb65ada93f37069f60f8ec1de560f62.png.enc",
  "./_blob/e3de9deb8fe2618a50230f4be12c872c.png.enc",
