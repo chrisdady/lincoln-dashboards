@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<title>Dashboard</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="icon" type="image/png" href="./icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<meta name="theme-color" content="#1f2330">
+<style>
+html,body{margin:0;height:100%;background:#1f2330;color:#fff;font:18px/1.4 system-ui,-apple-system,sans-serif}
+#lk{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+.box{width:min(520px,100%);text-align:center}
+.box img{width:96px;height:96px;border-radius:22px;background:#fff}
+h1{font-size:30px;margin:14px 0 22px;font-weight:700}
+label{display:block;font-size:17px;margin-bottom:8px;color:#ddd}
+input{width:100%;box-sizing:border-box;font-size:28px;padding:16px 18px;border-radius:12px;border:2px solid #666;background:#fff;color:#111;text-align:center}
+input:focus{outline:3px solid #f5b400;border-color:#f5b400}
+button{margin-top:16px;width:100%;font:inherit;font-size:22px;font-weight:700;padding:16px;border:0;border-radius:12px;background:#2e8b3e;color:#fff}
+button:disabled{opacity:.6}
+#msg{min-height:1.5em;margin:16px 0 0;font-size:18px}
+#msg.bad{color:#ffb4b4}
+.hint{font-size:15px;color:#aaa;margin-top:14px}
+#busy{display:none;font-size:20px;color:#ccc}
+body.busy #busy{display:block}body.busy #lk{display:none}
+</style>
+</head>
+<body class="busy">
+<div id="busy" style="padding:40px;text-align:center">Opening…</div>
+<div id="lk">
+  <div class="box">
+    <img src="./icons/icon-180.png" alt="">
+    <h1>Dashboard</h1>
+    <form id="f" autocomplete="off">
+      <label for="pc">Passcode</label>
+      <input id="pc" name="pc" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" inputmode="text">
+      <button id="go" type="submit">Open</button>
+    </form>
+    <p id="msg" role="status"></p>
+    <p class="hint">You type this once on each phone or iPad. Spaces and capital letters don't matter.</p>
+  </div>
+</div><!-- lk -->
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var norm = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  var subtle = window.crypto && crypto.subtle;
+  var STORE = null; // on-device key store name, per dashboard, from lock.json
+  // Service worker (offline copy of the encrypted files). The new version takes over only after a full close.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(function () {});
+
+  function kdb() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(STORE, 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('k'); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function kop(mode, fn) {
+    return kdb().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction('k', mode), q = fn(t.objectStore('k'));
+        t.oncomplete = function () { res(q && q.result); };
+        t.onerror = t.onabort = function () { rej(t.error); };
+      });
+    });
+  }
+  function storedKey() {
+    return kop('readonly', function (s) { return s.get('aes'); }).then(function (v) {
+      if (!v) return null;
+      if (v.key) return v.key;
+      return subtle.importKey('raw', v.raw, 'AES-GCM', false, ['decrypt']);
+    }).catch(function () { return null; });
+  }
+  function dec(key, buf) {
+    var b = new Uint8Array(buf);
+    return subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12));
+  }
+  function b64(s) { var x = atob(s), u = new Uint8Array(x.length); for (var i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); return u; }
+
+  var lockP = null;
+  function lockInfo() {
+    if (!lockP) lockP = fetch('./lock.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('lock.json'); return r.json(); }).then(function (i) { STORE = i.store; return i; }).catch(function (e) { lockP = null; throw e; });
+    return lockP;
+  }
+  function derive(pass, info, extractable) {
+    return subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(info.salt), iterations: info.iter }, base, { name: 'AES-GCM', length: 256 }, extractable, ['decrypt']);
+    });
+  }
+  function keep(pass, info, key) {
+    // Preferred: the CryptoKey itself (cannot be read back out). Fallback for browsers that can't store keys.
+    return kop('readwrite', function (s) { return s.put({ key: key }, 'aes'); }).catch(function () {
+      return derive(pass, info, true).then(function (k2) { return subtle.exportKey('raw', k2); })
+        .then(function (raw) { return kop('readwrite', function (s) { return s.put({ raw: raw }, 'aes'); }); });
+    }).catch(function () { /* not kept: asked again next time */ });
+  }
+
+  function openApp(key) {
+    return fetch('./app.enc', { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) { var e = new Error('fetch'); e.net = true; throw e; }
+      return r.arrayBuffer();
+    }, function (e) { e.net = true; throw e; }).then(function (buf) {
+      return dec(key, buf);
+    }).then(function (pt) {
+      var html = new TextDecoder().decode(pt);
+      window.__dlKey = key;
+      // Replace this document with the dashboard. Same URL, same window, same storage.
+      document.open();
+      document.write(html);
+      document.close();
+    });
+  }
+
+  function show(msg, bad) {
+    document.body.classList.remove('busy');
+    $('msg').textContent = msg || '';
+    $('msg').className = bad ? 'bad' : '';
+    setTimeout(function () { try { $('pc').focus(); } catch (e) {} }, 50);
+  }
+
+  $('f').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var pass = norm($('pc').value);
+    if (!pass) { show('Type the passcode, then tap Open.', true); return; }
+    $('go').disabled = true; $('msg').className = ''; $('msg').textContent = 'Checking…';
+    var info;
+    lockInfo().then(function (i) { info = i; return derive(pass, info, false); }).then(function (key) {
+      return dec(key, b64(info.check)).then(function () { return key; }, function () { return null; });
+    }).then(function (key) {
+      if (!key) { $('go').disabled = false; $('pc').value = ''; show('That passcode didn\u2019t work. Check it and try again.', true); return; }
+      $('msg').textContent = 'Opening…';
+      return keep(pass, info, key).then(function () { return openApp(key); });
+    }).catch(function (e) {
+      $('go').disabled = false;
+      show(e && e.net || (e && e.message === 'lock.json') ? 'Couldn\u2019t load the dashboard. The first time needs service; try again.' : 'Something went wrong. Try again.', true);
+    });
+  });
+
+  if (!subtle || !window.indexedDB) { show('This browser can\u2019t open the dashboard (it needs a current browser).', true); return; }
+  lockInfo().then(storedKey, function () { return null; }).then(function (key) {
+    if (!key) { show(''); return; }
+    return openApp(key).catch(function (e) {
+      if (e && e.net) { show('Couldn\u2019t load the dashboard. The first time needs service; try again.', true); return; }
+      // The saved key no longer fits (the passcode was changed): ask again.
+      return kop('readwrite', function (s) { return s.delete('aes'); }).catch(function () {}).then(function () { show('Type the passcode again for this version.', true); });
+    });
+  });
+})();
+</script>
+</body>
+</html>
