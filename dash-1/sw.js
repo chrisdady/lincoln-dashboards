@@ -3,7 +3,7 @@
  * saved for next time; with no signal the saved copy is used. Stored files (PDFs, images,
  * fonts, icons) never change under the same name, so the saved copy is used first.
  * Only this folder's caches (prefix below) are ever touched. */
-const VERSION = 'e695d5afaa41356c';
+const VERSION = 'b5243587787d5afe';
 const PREFIX = 'dl-020b89dc61d6-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
